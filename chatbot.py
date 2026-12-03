@@ -1,9 +1,3 @@
-"""
-Dynamic AI Chatbot - single-file FastAPI app (intermediate level).
-Features: NLP intent + NER, context memory, sentiment/emotion,
-multi-platform formatting, rule-based + FAQ + GPT responses,
-self-learning via feedback (Q-values), analytics dashboard.
-"""
 import os, uuid, sqlite3, json, re, urllib.request, urllib.parse
 from dotenv import load_dotenv
 load_dotenv()
@@ -16,7 +10,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 import uvicorn
 
-# ---------- config ----------
+
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-3.5-turbo")
 USE_GPT = os.getenv("USE_GPT", "true").lower() == "true"
@@ -24,7 +18,7 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 DB_PATH = os.path.join(os.path.dirname(__file__), "chatbot.db")
 MAX_CTX = 8
 
-# ---------- nltk ----------
+
 import nltk
 for res in ["punkt", "punkt_tab", "stopwords", "vader_lexicon"]:
     try:
@@ -110,7 +104,7 @@ FAQ = {
  "who created you":"I am a Dynamic AI Chatbot built for a data science internship project.",
 }
 
-# ---------- NER ----------
+
 ENTITY_PATTERNS = {
  "email": r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+",
  "phone": r"\+?\d[\d\s\-]{7,}\d",
@@ -175,7 +169,7 @@ def predict_intent(text):
         return "unknown", conf
     return label, conf
 
-# ---------- sentiment ----------
+
 POSITIVE_WORDS = {"happy","great","good","love","awesome","excellent","thanks","nice","fantastic"}
 NEGATIVE_WORDS = {"sad","bad","angry","hate","terrible","awful","upset","frustrated","annoyed","worst"}
 EMOTION_KW = {"joy":["happy","great","love","awesome","excited","delighted"],
@@ -280,7 +274,7 @@ def get_analytics():
             "recent":[{"user_message":r["user_message"],"bot_reply":r["bot_reply"],
                        "intent":r["intent"],"sentiment":r["sentiment"],"emotion":r["emotion"]} for r in recent]}
 
-# ---------- responses ----------
+
 _oai = None
 def _get_oai():
     global _oai
@@ -345,7 +339,7 @@ def _gpt(msg, ctx, sentiment, emotion):
 
 def generate_response(user_message, context, sentiment, emotion):
     entities = extract_entities(user_message)
-    # force ChatGPT if user prefixes with "gpt:" or "ask gpt"
+    
     low = user_message.lower().strip()
     if low.startswith("gpt:") or low.startswith("ask gpt ") or low.startswith("chatgpt "):
         q = user_message.split(":", 1)[-1] if ":" in user_message else user_message
@@ -355,7 +349,7 @@ def generate_response(user_message, context, sentiment, emotion):
         return ("ChatGPT is not configured. Add a valid OpenAI API key (sk-...) in .env "
                 "and restart the server.", "gpt_unavailable", 0.0, entities)
     intent, conf = predict_intent(user_message)
-    # FAQ first
+  
     faq_ans = _faq(user_message)
     if faq_ans:
         reply = _prefix(sentiment, emotion) + faq_ans
@@ -368,7 +362,7 @@ def generate_response(user_message, context, sentiment, emotion):
         if conf < 0.6:
             gpt = _gpt(user_message, context, sentiment, emotion)
             if gpt: reply = gpt
-        # self-learning adjustment
+       
         q = get_q(f"intent:{intent}")
         if q < -0.3:
             reply = "Let me try a different approach. " + reply
@@ -386,7 +380,7 @@ def _format(reply, platform):
     if platform == "voice": return reply.replace("*","").replace("_","")
     return reply
 
-# ---------- schemas ----------
+
 class ChatRequest(BaseModel):
     user_id: str
     message: str
@@ -400,7 +394,7 @@ class FeedbackRequest(BaseModel):
     session_id: str; message_id: Optional[int] = None
     rating: int = Field(..., ge=1, le=5); comment: Optional[str] = None
 
-# ---------- app ----------
+
 app = FastAPI(title="Dynamic AI Chatbot", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
@@ -469,7 +463,7 @@ def dashboard():
     neu = sum(1 for r in rows if r["sentiment"] == "neutral")
     neg = sum(1 for r in rows if r["sentiment"] == "negative")
 
-    # Build HTML with .replace() to avoid f-string brace conflicts with CSS/JS
+    
     tmpl = """
 <!DOCTYPE html>
 <html lang="en"><head>
@@ -510,7 +504,7 @@ tr:hover{background:#f3f4f6}
 </head><body>
 <div class="container">
   <div class="header">
-    <h1>📊 Smart Analytics Dashboard</h1>
+    <h1>📊 Sentiment Analytics Dashboard</h1>
     <div class="subtitle">Real-time chatbot performance & user interaction insights</div>
   </div>
 
@@ -646,7 +640,7 @@ function filterRows(sent){
     )
     return html
 
-# ---------- Telegram webhook ----------
+
 @app.post("/telegram/webhook")
 def telegram_webhook(update: dict):
     msg = update.get("message", {})
