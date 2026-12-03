@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Dynamic AI Chatbot (Voice Enabled)</title>
+<style>
+body{font-family:Arial;max-width:700px;margin:30px auto;}
+#chat{border:1px solid #ccc;height:400px;overflow-y:auto;padding:10px;}
+.msg{margin:8px 0;}.user{color:#1a73e8;}.bot{color:#2e7d32;}
+input{width:60%;padding:8px;}button{padding:8px 12px;margin:2px;}
+.row{display:flex;gap:6px;align-items:center;}
+#status{font-size:12px;color:#666;margin-left:8px;}
+</style></head>
+<body>
+<h2>Dynamic AI Chatbot (Voice Enabled)</h2>
+<div id="chat"></div>
+<div class="row">
+  <input id="msg" placeholder="Type or speak..." />
+  <button onclick="send()">Send</button>
+  <button id="mic" onclick="toggleMic()">🎤 Speak</button>
+  <button onclick="toggleTTS()">🔊 TTS</button>
+  <span id="status"></span>
+</div>
+<script>
+const chat=document.getElementById('chat'),input=document.getElementById('msg');
+const status=document.getElementById('status');
+let sid=null, ttsEnabled=false, recognizing=false;
+let recognition=null;
+
+if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    input.value = text;
+    status.textContent = 'Heard: ' + text;
+    send();
+  };
+  recognition.onerror = (e) => { status.textContent = 'Error: ' + e.error; recognizing=false; document.getElementById('mic').textContent='🎤 Speak'; };
+  recognition.onend = () => { recognizing=false; document.getElementById('mic').textContent='🎤 Speak'; };
+} else {
+  document.getElementById('mic').disabled = true;
+  status.textContent = 'Speech recognition not supported in this browser.';
+}
+
+function toggleMic(){
+  if(!recognition) return;
+  if(recognizing){ recognition.stop(); return; }
+  recognizing=true; document.getElementById('mic').textContent='⏹ Stop';
+  status.textContent='Listening...';
+  recognition.start();
+}
+
+function toggleTTS(){
+  ttsEnabled = !ttsEnabled;
+  status.textContent = ttsEnabled ? 'TTS on' : 'TTS off';
+}
+
+function speak(text){
+  if(!ttsEnabled) return;
+  const u = new SpeechSynthesisUtterance(text);
+  window.speechSynthesis.speak(u);
+}
+
+async function send(){
+ const t=input.value.trim(); if(!t) return;
+ chat.innerHTML+=`<div class="msg user"><b>You:</b> ${t}</div>`; input.value='';
+ const res=await fetch('http://localhost:8000/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({user_id:'web_user',message:t,platform:'voice',session_id:sid})});
+ const d=await res.json(); sid=d.session_id;
+ chat.innerHTML+=`<div class="msg bot"><b>Bot:</b> ${d.reply} <small>(${d.intent}, ${d.sentiment})</small></div>`;
+ chat.scrollTop=chat.scrollHeight;
+ speak(d.reply);
+}
+input.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+</script></body></html>
